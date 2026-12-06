@@ -15,18 +15,26 @@ new_card: {
     id: "new_card",
     name: "New Card",
     cost: 2,
-    power: 3,
+    points: 3,
     quote: "Optional flavor text.",
     description: "Optional rules text.",
     effects: []
 },
 ```
 
-Required fields are `id`, `name`, `cost`, and `power`. The card's starting
-power becomes its instance property `basePower`. `quote`, `description`, and
-`effects` are optional; missing quote and description display as empty quote
-and "No description." respectively. Keep the JavaScript object syntax valid,
-including commas between card entries.
+Required fields are `id`, `name`, `cost`, and `points`. A card's starting
+points become its instance property `basePoints` for points calculations.
+`quote`, `description`, and `effects` are optional; missing quote and
+description display as empty quote and "No description." respectively. Keep
+the JavaScript object syntax valid, including commas between card entries.
+Cards can optionally define `costReduction` as `events_passed`,
+`cards_played_last_turn`, `unspent_energy`, `unspent_energy_last_turn`,
+`total_unspent_energy`, `cards_drawn_last_turn`, or `destroyed_cards`.
+Their cost is reduced by 1 for each matching count, up to 5 total, and cannot
+go below 0.
+Cost reduction can also be implemented as an effect with
+`trigger: "on_cost_calculation"` and `type: "cost_reduction"`. Such an effect
+can include `maxReduction` to cap the reduction.
 
 An effect has a trigger and an effect type, with additional fields depending on
 the type:
@@ -51,8 +59,10 @@ can have different triggers.
 | `on_destroy` | When the card moves from play to the destroyed zone. |
 | `on_turn_end` | At turn resolution, for cards still active. |
 | `on_turn_start` | At the start of the turn, after its event resolves. |
+| `on_event_start` | After a new event begins and its immediate effects resolve. |
+| `on_event_end` | When an event's duration expires, after that turn's end effects. |
 | `on_card_played` | When another card is played; a card does not get this trigger for its own play. |
-| `ongoing` | Not a one-time event. Used for `scale_power`, `power_protection`, and `destruction_protection` effects while the source card is active. |
+| `ongoing` | Not a one-time event. Used for `scale_points`, `points_protection`, and `destruction_protection` effects while the source card is active. |
 
 For example, this card draws one card when drawn:
 
@@ -61,7 +71,7 @@ For example, this card draws one card when drawn:
     id: "curious",
     name: "Curious",
     cost: 1,
-    power: 1,
+    points: 1,
     description: "When drawn: Draw another card.",
     effects: [
         { trigger: "on_draw", type: "draw_cards", amount: 1 }
@@ -76,7 +86,7 @@ And this one has an effect when destroyed:
     id: "last_gasp",
     name: "Last Gasp",
     cost: 2,
-    power: 2,
+    points: 2,
     description: "When destroyed: Draw a card.",
     effects: [
         { trigger: "on_destroy", type: "draw_cards", amount: 1 }
@@ -108,8 +118,8 @@ Target options:
 | --- | --- |
 | `owner` | `self`, `enemy`, or `both`. Defaults to `enemy`. |
 | `zones` | Any combination of `hand`, `active`, `deck`, and `destroyed`. Defaults to `["active"]`. |
-| `selection` | `all`, `random`, `highest_power`, `lowest_power`, `top`, or `bottom`. Defaults to `random`. |
-| `count` | Number selected for non-`all` selections. Defaults to 1. Random selection picks unique cards; power selection ranks current power and randomizes ties. `top` and `bottom` choose one card from the first or last position in the candidate list. |
+| `selection` | `all`, `random`, `highest_points`, `lowest_points`, `top`, or `bottom`. Defaults to `random`. |
+| `count` | Number selected for non-`all` selections. Defaults to 1. Random selection picks unique cards; points selection ranks current points and randomizes ties. `top` and `bottom` choose one card from the first or last position in the candidate list. |
 | `filter` | Optional numeric-property filter, described below. |
 
 For example, reduce up to two random enemy cards in play:
@@ -117,7 +127,7 @@ For example, reduce up to two random enemy cards in play:
 ```js
 {
     trigger: "on_play",
-    type: "reduce_power",
+    type: "reduce_points",
     amount: 2,
     target: {
         owner: "enemy",
@@ -128,19 +138,19 @@ For example, reduce up to two random enemy cards in play:
 }
 ```
 
-`all` ignores `count`. For `destroy_card` and `transfer_power`, the handler
+`all` ignores `count`. For `destroy_card` and `transfer_points`, the handler
 acts on the first selected card, so use a single-target selection for those
 effect types.
 
 ### Filter target cards
 
 Filters compare numeric card properties. Card instances expose numeric
-properties including `cost`, `basePower`, `powerModifier`, and `powerBoost`.
+properties including `cost`, `basePoints`, `pointsModifier`, and `pointsBoost`.
 Write a leaf filter as:
 
 ```js
 filter: {
-    property: "basePower",
+    property: "basePoints",
     operator: "gte",
     value: 3
 }
@@ -167,16 +177,16 @@ filter: {
         {
             operator: "or",
             conditions: [
-                { property: "basePower", operator: "gte", value: 3 },
-                { property: "powerModifier", operator: "gt", value: 0 }
+                { property: "basePoints", operator: "gte", value: 3 },
+                { property: "pointsModifier", operator: "gt", value: 0 }
             ]
         }
     ]
 }
 ```
 
-This selects cards costing at least 4 **and** either having base power at
-least 3 **or** a positive power modifier. The same filters work for counting
+This selects cards costing at least 4 **and** either having base points at
+least 3 **or** a positive points modifier. The same filters work for counting
 cards in an amount, not just for selecting effect targets.
 
 ## Effect amounts that count cards
@@ -203,8 +213,8 @@ configuration. The count target uses the same `owner`, `zones`, and `filter`
 options as ordinary targeting; it counts all matches regardless of `selection`
 or `count`.
 
-This complete example gives each of your cards in play power equal to the
-number of cards in your hand that cost 4 or more **or** have base power 3 or
+This complete example gives each of your cards in play points equal to the
+number of cards in your hand that cost 4 or more **or** have base points 3 or
 more:
 
 ```js
@@ -212,12 +222,12 @@ more:
     id: "hand_insight",
     name: "Hand Insight",
     cost: 3,
-    power: 2,
-    description: "End of turn: Give your cards in play power equal to the number of cards in your hand that cost 4 or more or have 3 or more base power.",
+    points: 2,
+    description: "End of turn: Give your cards in play points equal to the number of cards in your hand that cost 4 or more or have 3 or more base points.",
     effects: [
         {
             trigger: "on_turn_end",
-            type: "add_power",
+            type: "add_points",
             amount: {
                 type: "target_count",
                 target: {
@@ -227,7 +237,7 @@ more:
                         operator: "or",
                         conditions: [
                             { property: "cost", operator: "gte", value: 4 },
-                            { property: "basePower", operator: "gte", value: 3 }
+                            { property: "basePoints", operator: "gte", value: 3 }
                         ]
                     }
                 }
@@ -249,13 +259,13 @@ receive the effect:
 ```js
 {
     trigger: "on_turn_end",
-    type: "add_power",
+    type: "add_points",
     amount: 1,
     target: {
         owner: "self",
         zones: ["active"],
         selection: "all",
-        filter: { property: "basePower", operator: "gte", value: 3 }
+        filter: { property: "basePoints", operator: "gte", value: 3 }
     }
 }
 ```
@@ -318,18 +328,18 @@ For example, destroy one random enemy card on a d20 roll of 15 or more:
 | Type | Fields and behavior |
 | --- | --- |
 | `draw_cards` | `amount`; draws that many cards, stopping when the deck is empty. |
-| `modify_energy` | `amount` and `duration` (`this_turn`, `permanent`, or `next_turn`); changes energy now, future turn energy, or next turn's energy respectively. `{ type: "unspent_energy" }` uses the owner's remaining energy as the amount. |
-| `add_power` | `amount`, `target`; adds power. `target: "self"` applies to the source card. |
-| `boost_power` | `amount`, `target`, optional `excludeSelf`; adds power to selected cards. It currently uses the same stored power modifier as `add_power` and does not expire automatically. |
-| `reduce_power` | `amount`, `target`, optional `excludeSelf`; reduces selected cards, capped at their current power. Power protection is checked first. |
-| `transfer_power` | `amount`, `target`; steals up to that much power from the first selected card and gives it to the source. Power protection is checked first. |
-| `heal_power` | `amount`, `target`; restores lost power up to each target's base power. |
-| `destroy_card` | `target`; destroys the first selected active card unless destruction protection succeeds. |
-| `add_cards` | `target`; moves selected cards into play. This is not the same as playing a card and does not itself run `on_play`. |
+| `modify_energy` | `amount` and `duration` (`this_turn`, `permanent`, or `next_turn`); `permanent` changes maximum and current energy immediately, while `this_turn` and `next_turn` change energy for the current or next turn. `{ type: "unspent_energy" }` uses the owner's remaining energy as the amount. |
+| `add_points` | `amount`, `target`; adds points. `target: "self"` applies to the source card. |
+| `boost_points` | `amount`, `target`, optional `excludeSelf`; adds points to selected cards. It currently uses the same stored points modifier as `add_points` and does not expire automatically. |
+| `reduce_points` | `amount`, `target`, optional `excludeSelf`; reduces selected cards, capped at their current points. Points protection is checked first. |
+| `transfer_points` | `amount`, `target`; transfers up to that many points from the first selected card to the source. Points protection is checked first. |
+| `heal_points` | `amount`, `target`; restores lost points up to each target's base points. |
+| `destroy_card` | `target`; destroys the first selected active or hand card unless destruction protection succeeds. |
+| `add_cards` | `target`; moves selected cards into play and tracks them for active triggers. This is not the same as playing a card and does not itself run `on_play`. |
 | `summon_cards` | `source: "specific"` and `cards: ["card_id", ...]`; creates listed cards in play and runs their on-play effects. |
 | `multiple` | `effects`; runs a list of nested effects, each of which can have its own `condition`. |
-| `scale_power` | `trigger: "ongoing"`, `amount`, and scaling fields; adds calculated power while the source is active. See below. |
-| `power_protection` | `trigger: "ongoing"`, optional `chance` from 0 to 100, and `target`; chance to resist power reduction. |
+| `scale_points` | `trigger: "ongoing"`, `amount`, and scaling fields; adds calculated points while the source is active. Optional `maxPoints` caps its contribution. See below. |
+| `points_protection` | `trigger: "ongoing"`, optional `chance` from 0 to 100, and `target`; chance to resist point reduction. |
 | `destruction_protection` | `trigger: "ongoing"`, optional `chance` from 0 to 100, and `target`; chance to resist destruction. |
 
 Protection defaults to a 100% chance when `chance` is omitted. Use
@@ -354,9 +364,9 @@ effects use the same types and may also have their own conditions:
         value: 15
     },
     effects: [
-        { type: "add_power", amount: 20, target: "self" },
+        { type: "add_points", amount: 20, target: "self" },
         {
-            type: "reduce_power",
+            type: "reduce_points",
             amount: 10,
             excludeSelf: true,
             target: {
@@ -374,7 +384,7 @@ effects. The source card is excluded from the reduction while other active
 cards on both sides are affected.
 
 Events can use the same structure. Asteroid uses one roll condition to gate
-two independent `destroy_card` effects, selecting the highest-power active
+two independent `destroy_card` effects, selecting the highest-points active
 card from each side:
 
 ```js
@@ -392,7 +402,7 @@ card from each side:
             target: {
                 owner: "self",
                 zones: ["active"],
-                selection: "highest_power",
+                selection: "highest_points",
                 count: 1
             }
         },
@@ -401,7 +411,7 @@ card from each side:
             target: {
                 owner: "enemy",
                 zones: ["active"],
-                selection: "highest_power",
+                selection: "highest_points",
                 count: 1
             }
         }
@@ -425,15 +435,15 @@ gets added to play order, and runs its `on_play` effects:
 
 Theropod uses this pattern.
 
-## Ongoing power scaling
+## Ongoing points scaling
 
-An ongoing `scale_power` effect changes the card's calculated power without
-changing its base power. Its `amount` is the multiplier for the scale value:
+An ongoing `scale_points` effect changes the card's calculated points without
+changing its base points. Its `amount` is the multiplier for the scale value:
 
 ```js
 {
     trigger: "ongoing",
-    type: "scale_power",
+    type: "scale_points",
     amount: 1,
     scaleType: "target_count",
     countTargets: {
@@ -449,15 +459,15 @@ Supported `scaleType` values:
 | `scaleType` | Additional fields | Calculated scale value |
 | --- | --- | --- |
 | `target_count` | `countTargets`, optional `excludeSelf` | Number of selected cards. Set `countTargets.selection` to `all` to count every match; it accepts target filters. |
-| `target_power` | `countTargets`, optional `excludeSelf` | Sum of current power for matching cards. |
+| `target_points` | `countTargets`, optional `excludeSelf` | Sum of current points for matching cards. |
 | `stat_count` | `stat` | Numeric game statistic, currently `totalCardsPlayed`, `playerCardsPlayed`, `enemyCardsPlayed`, `playerCardsDrawn`, and `enemyCardsDrawn`. |
 
-For example, Intestines gains 1 power for each other friendly card in play:
+For example, Intestines gains 1 point for each other friendly card in play:
 
 ```js
 {
     trigger: "ongoing",
-    type: "scale_power",
+    type: "scale_points",
     amount: 1,
     scaleType: "target_count",
     countTargets: {
@@ -470,8 +480,8 @@ For example, Intestines gains 1 power for each other friendly card in play:
 ```
 
 Tubular counts cards in both hands; Apex uses `scaleType: "stat_count"` with
-`stat: "totalCardsPlayed"`; Mimic uses `scaleType: "target_power"` and
-`selection: "highest_power"`.
+`stat: "totalCardsPlayed"`; Mimic uses `scaleType: "target_points"` and
+`selection: "highest_points"`.
 
 ## Tips and limitations
 
@@ -482,8 +492,8 @@ Tubular counts cards in both hands; Apex uses `scaleType: "stat_count"` with
   operators as filters.
 - A `target_count` amount is calculated once when the effect resolves, before
   its target cards are modified.
-- Current power includes base power, modifiers, boosts, and ongoing scaling.
-  `basePower` filters always compare against the printed/base power.
+- The current point total includes base points, modifiers, boosts, and ongoing scaling.
+  `basePoints` filters always compare against the printed/base points.
 - Search existing entries in `cards.js` for a close pattern before composing
   a new effect. The effect registry in `effects.js` is the definitive list of
   implemented effect types.
@@ -496,8 +506,9 @@ Tubular counts cards in both hands; Apex uses `scaleType: "stat_count"` with
   `energy`, `drawCost`, `cardCost`, and `drawBonus` modifiers for the current
   turn. Events begin every three turns and last for those three turns;
   one-shot effects resolve when the event begins, while `modify_turn` effects
-  are reapplied at the start of each remaining event turn. Both sides gain one
-  permanent energy after turns 3, 6, and 9.
+  are reapplied at the start of each remaining event turn. When a new event
+  begins, both sides gain one maximum energy and one current energy. Permanent
+  energy effects can modify maximum energy at any time.
 - After editing, run `node --check cards.js`, `node --check events.js`, and
   `node --check effects.js`, then test the card in a game to confirm its
   trigger and targets.

@@ -1,7 +1,7 @@
 // ==================================================
-// POWER CALCULATION
+// points CALCULATION
 // ==================================================
-const powerCalculationStack = new Set();
+const pointsCalculationStack = new Set();
 
 function getScaleCount(effect, card, owner) {
     switch (effect.scaleType) {
@@ -18,7 +18,7 @@ function getScaleCount(effect, card, owner) {
                 target.instanceId !== card.instanceId
             ).length;
         }
-        case "target_power": {
+        case "target_points": {
             const targetConfig = effect.excludeSelf
                 ? {
                     ...effect.countTargets,
@@ -35,7 +35,7 @@ function getScaleCount(effect, card, owner) {
 
             return targets.reduce(
                 (total, target) =>
-                    total + getPower(target, target.owner),
+                    total + getPoints(target, target.owner),
                 0
             );
         }
@@ -60,46 +60,49 @@ function getScaleCount(effect, card, owner) {
     }
 }
 
-function getBaseCalculatedPower(card) {
-    let power = card.basePower + card.powerModifier;
-    power += card.powerBoost;
+function getBaseCalculatedPoints(card) {
+    let points = card.basePoints + card.pointsModifier;
+    points += card.pointsBoost;
 
-    return Math.max(0, power);
+    return Math.max(0, points);
 }
 
-function getPower(card, owner) {
-    if (powerCalculationStack.has(card.instanceId)) {
+function getPoints(card, owner) {
+    if (pointsCalculationStack.has(card.instanceId)) {
         return Math.max(
             0,
-            card.basePower + card.powerModifier + card.powerBoost
+            card.basePoints + card.pointsModifier + card.pointsBoost
         );
     }
 
-    powerCalculationStack.add(card.instanceId);
+    pointsCalculationStack.add(card.instanceId);
 
     try {
-        let power = getBaseCalculatedPower(card);
+        let points = getBaseCalculatedPoints(card);
 
         for (const effect of card.effects) {
             if (
                 effect.trigger === "ongoing" &&
-                effect.type === "scale_power"
+                effect.type === "scale_points"
             ) {
                 const count = getScaleCount(effect, card, owner);
-                power += effect.amount * count;
+                const scaledPoints = effect.amount * count;
+                points += Number.isFinite(effect.maxPoints)
+                    ? Math.min(scaledPoints, effect.maxPoints)
+                    : scaledPoints;
             }
         }
 
-        return power;
+        return points;
     } finally {
-        powerCalculationStack.delete(card.instanceId);
+        pointsCalculationStack.delete(card.instanceId);
     }
 }
 
-function getTotalPower(owner) {
+function getTotalPoints(owner) {
 
     return owner.activeCards.reduce(
-        (total, card) => total + getPower(card, owner),
+        (total, card) => total + getPoints(card, owner),
         0
     );
 
@@ -153,10 +156,14 @@ function isProtectedByEffect(card, protectionType) {
 }
 
 function isProtectedFromReduction(card) {
-    return isProtectedByEffect(card, "power_protection");
+    return isProtectedByEffect(card, "points_protection");
 }
 
 function isProtectedFromDestruction(card) {
+    if (state?.turnModifiers?.destructionProtection) {
+        return true;
+    }
+
     return isProtectedByEffect(card, "destruction_protection");
 }
 
@@ -225,16 +232,32 @@ function resolveEffectAmount(effect, context) {
         return context.owner.energy;
     }
 
-    if (effect.amount?.type === "previous_target_power") {
+    if (
+        effect.amount?.type === "discarded_card_count" ||
+        effect.amount?.type === "destroyed_card_count"
+    ) {
         const previousEffect = context.previousEffect;
-        const targetPower = previousEffect?.result?.targetPower;
+        if (
+            previousEffect?.type === "destroy_hand" &&
+            Number.isFinite(previousEffect.result?.discardedCount)
+        ) {
+            return previousEffect.result.discardedCount;
+        }
+        if (Number.isFinite(context.discardedCardCount)) {
+            return context.discardedCardCount;
+        }
+    }
+
+    if (effect.amount?.type === "previous_target_points") {
+        const previousEffect = context.previousEffect;
+        const targetpoints = previousEffect?.result?.targetpoints;
         const bonus = effect.amount.bonus ?? 0;
         if (
             previousEffect?.result?.success === true &&
-            Number.isFinite(targetPower) &&
+            Number.isFinite(targetpoints) &&
             Number.isFinite(bonus)
         ) {
-            return targetPower + bonus;
+            return targetpoints + bonus;
         }
     }
 
@@ -242,32 +265,32 @@ function resolveEffectAmount(effect, context) {
     return null;
 }
 
-const powerModifierTriggerStack = new Set();
+const pointsModifierTriggerStack = new Set();
 
-function changePowerModifier(card, amount) {
+function changePointsModifier(card, amount) {
     if (amount === 0) return;
 
-    card.powerModifier += amount;
-    markCardPowerChange(card, amount);
+    card.pointsModifier += amount;
+    markCardPointsChange(card, amount);
 
     if (
         amount < 0 ||
         card.zone !== "active" ||
-        powerModifierTriggerStack.has(card.instanceId)
+        pointsModifierTriggerStack.has(card.instanceId)
     ) {
         return;
     }
 
-    powerModifierTriggerStack.add(card.instanceId);
+    pointsModifierTriggerStack.add(card.instanceId);
     try {
-        runCardEffects(card, "on_power_modifier", {
+        runCardEffects(card, "on_points_modifier", {
             owner: card.owner,
             opponent: getOpponent(card.owner),
             sourceCard: card,
             amount
         });
     } finally {
-        powerModifierTriggerStack.delete(card.instanceId);
+        pointsModifierTriggerStack.delete(card.instanceId);
     }
 }
 
@@ -290,20 +313,21 @@ function effectModifyEnergy(effect, sourceCard, context) {
     const amount = resolveEffectAmount(effect, context);
     if (amount === null) return;
 
+    const targetOwner = effect.target === "enemy"
+        ? context.opponent
+        : context.owner;
+
     switch (effect.duration) {
         case "permanent":
-            if (!gainPermanentEnergy(context.owner, amount)) {
-                log(`${context.owner.name} cannot gain permanent energy outside turns 3, 6, and 9 from ${sourceCard.name}.`);
-                return;
-            }
-            context.owner.energy = Math.max(0, context.owner.energy + amount);
+            targetOwner.maxEnergy = Math.max(0, targetOwner.maxEnergy + amount);
+            targetOwner.energy = Math.max(0, targetOwner.energy + amount);
             break;
         case "next_turn":
-            context.owner.nextTurnEnergy += amount;
+            targetOwner.nextTurnEnergy += amount;
             break;
         case "this_turn": {
-            context.owner.energy = Math.max(0, context.owner.energy + amount);
-            const side = context.owner === state.player ? "player" : "enemy";
+            targetOwner.energy = Math.max(0, targetOwner.energy + amount);
+            const side = targetOwner === state.player ? "player" : "enemy";
             state.turnModifiers.energy[side] += amount;
             break;
         }
@@ -317,10 +341,10 @@ function effectModifyEnergy(effect, sourceCard, context) {
 
 
 // ------------------------------------------
-// REDUCE POWER
+// REDUCE points
 // ------------------------------------------
 
-function effectReducePower(effect, sourceCard, context) {
+function effectReducePoints(effect, sourceCard, context) {
     const amount = resolveEffectAmount(effect, context);
     if (amount === null) return;
 
@@ -331,28 +355,28 @@ function effectReducePower(effect, sourceCard, context) {
     for (const target of targets) {
 
         if (isProtectedFromReduction(target)) {
-            log(`${target.name} resisted the power reduction.`);
+            log(`${target.name} resisted the points reduction.`);
             continue;
         } else {
-            log(`${target.name} does not have power reduction protection.`)
+            log(`${target.name} does not have points reduction protection.`)
         }
 
         const reducedAmount = Math.min(
             amount,
-            getPower(target, target.owner)
+            getPoints(target, target.owner)
         );
 
-        changePowerModifier(target, -reducedAmount);
+        changePointsModifier(target, -reducedAmount);
 
-        log(`${target.name} lost ${reducedAmount} power because of ${sourceCard.name}.`);
+        log(`${target.name} lost ${reducedAmount} points because of ${sourceCard.name}.`);
     }
 }
 
 // ------------------------------------------
-// TRANSFER POWER
+// TRANSFER points
 // ------------------------------------------
 
-function effectTransferPower(effect, sourceCard, context) {
+function effectTransferPoints(effect, sourceCard, context) {
     const effectAmount = resolveEffectAmount(effect, context);
     if (effectAmount === null) return;
 
@@ -361,25 +385,51 @@ function effectTransferPower(effect, sourceCard, context) {
     const target = targets[0];
 
     if (!target) {
-        log(`${sourceCard.name} had no valid card to steal power from.`);
+        log(`${sourceCard.name} had no valid card to steal points from.`);
         return;
     }
 
     if (isProtectedFromReduction(target)) {
-        log(`${target.name} resisted the power steal.`);
+        log(`${target.name} resisted the points steal.`);
         return;
     }
 
     const amount = Math.min(
         effectAmount,
-        getPower(target, target.owner)
+        getPoints(target, target.owner)
     );
 
-    changePowerModifier(target, -amount);
-    changePowerModifier(sourceCard, amount);
-    log(`${sourceCard.name} stole ${amount} power from ${target.name}.`);
+    changePointsModifier(target, -amount);
+    changePointsModifier(sourceCard, amount);
+    log(`${sourceCard.name} stole ${amount} points from ${target.name}.`);
 }
 
+
+// ------------------------------------------
+// DESTROY HAND
+// ------------------------------------------
+
+function effectDestroyHand(effect, sourceCard, context) {
+    const owner = context.owner;
+    const handCards = [...owner.hand];
+
+    for (const card of handCards) {
+        moveTarget(card, "destroyed", "destroy");
+    }
+
+    const result = { success: true, discardedCount: handCards.length };
+
+    if (Array.isArray(effect.effects)) {
+        context.discardedCardCount = result.discardedCount;
+        context.previousEffect = {
+            type: "destroy_hand",
+            result
+        };
+        effectMultiple(effect, sourceCard, context);
+    }
+
+    return result;
+}
 
 // ------------------------------------------
 // DESTROY CARD
@@ -402,30 +452,27 @@ function effectDestroyCard(effect, sourceCard, context) {
         return { success: false };
     }
 
-    if (target.zone !== "active") {
-        log(`${target.name} cannot be destroyed from this zone yet.`);
+    if (target.zone !== "active" && target.zone !== "hand") {
+        log(`${target.name} cannot be destroyed from this zone.`);
         return { success: false };
     }
 
-    if (isProtectedFromDestruction(target)) {
-        log(`${target.name} cannot be destroyed.`);
+    const targetpoints = getPoints(target, target.owner);
+
+    if (!moveTarget(target, "destroyed", "destroy")) {
         return { success: false };
     }
-
-    const targetPower = getPower(target, target.owner);
-
-    moveTarget(target, "destroyed", "destroy");
 
     log(`${target.name} was destroyed.`);
 
-    return { success: true, targetPower };
+    return { success: true, targetpoints };
 }
 
 // ------------------------------------------
-// HEAL POWER
+// HEAL points
 // ------------------------------------------
 
-function effectHealPower(effect, sourceCard, context) {
+function effectHealPoints(effect, sourceCard, context) {
     const amount = resolveEffectAmount(effect, context);
     if (amount === null) return;
 
@@ -433,26 +480,26 @@ function effectHealPower(effect, sourceCard, context) {
 
     for (const target of targets) {
 
-        const currentPower = getPower(target, target.owner);
+        const currentpoints = getPoints(target, target.owner);
 
-        const missingPower = Math.max(
+        const missingpoints = Math.max(
             0,
-            target.basePower - currentPower
+            target.basePoints - currentpoints
         );
 
         const healed = Math.min(
             amount,
-            missingPower
+            missingpoints
         );
 
         if (healed <= 0) {
-            log(`${target.name} has no power to restore.`);
+            log(`${target.name} has no points to restore.`);
             continue;
         }
 
-        changePowerModifier(target, healed);
+        changePointsModifier(target, healed);
 
-        log(`${target.name} recovered ${healed} power.`);
+        log(`${target.name} recovered ${healed} points.`);
     }
 }
 
@@ -464,8 +511,12 @@ function effectAddCards(effect, sourceCard, context) {
     );
 
     for (const target of targets) {
-
-        moveTarget(target, "active", "added");
+        if (moveTarget(target, "active", "added")) {
+            state.playOrder.push({
+                card: target,
+                owner: target.owner
+            });
+        }
 
     }
 
@@ -539,25 +590,27 @@ function effectSummonCards(effect, sourceCard, context) {
 
 }
 
-function effectAddPower(effect, sourceCard, context) {
+function effectAddPoints(effect, sourceCard, context) {
     const amount = resolveEffectAmount(effect, context);
     if (amount === null) return;
 
     const targets = effect.target === "self"
         ? [sourceCard]
-        : selectTargets(effect.target, context);
+        : effect.target === "played_card"
+            ? (context.playedCard ? [context.playedCard] : [])
+            : selectTargets(effect.target, context);
 
     for (const target of targets) {
 
-        changePowerModifier(target, amount);
+        changePointsModifier(target, amount);
 
-        log(`${target.name} gained ${amount} power.`);
+        log(`${target.name} gained ${amount} points.`);
 
     }
 
 }
 
-function effectBoostPower(effect, sourceCard, context) {
+function effectBoostPoints(effect, sourceCard, context) {
     const amount = resolveEffectAmount(effect, context);
     if (amount === null) return;
 
@@ -575,12 +628,12 @@ function effectBoostPower(effect, sourceCard, context) {
             continue;
         }
 
-        target.powerBoost += amount;
+        target.pointsBoost += amount;
         if (amount !== 0) {
-            markCardPowerChange(target, amount);
+            markCardPointsChange(target, amount);
         }
 
-        log(`${target.name} gained ${amount} temporary power.`);
+        log(`${target.name} gained ${amount} temporary points.`);
 
     }
 
@@ -594,7 +647,7 @@ function effectMultiple(effect, sourceCard, context) {
 
     const nestedContext = {
         ...context,
-        previousEffect: null
+        previousEffect: context.previousEffect ?? null
     };
 
     for (const nestedEffect of effect.effects) {
@@ -608,9 +661,15 @@ function effectMultiple(effect, sourceCard, context) {
             continue;
         }
 
+        const result = runEffect(nestedEffect, sourceCard, nestedContext);
+
+        if (nestedEffect.type === "destroy_hand" && Number.isFinite(result?.discardedCount)) {
+            nestedContext.discardedCardCount = result.discardedCount;
+        }
+
         nestedContext.previousEffect = {
             type: nestedEffect.type,
-            result: runEffect(nestedEffect, sourceCard, nestedContext)
+            result
         };
     }
 }
@@ -624,14 +683,15 @@ const EFFECT_HANDLERS = {
 
     draw_cards: effectDrawCards,
     modify_energy: effectModifyEnergy,
-    reduce_power: effectReducePower,
-    transfer_power: effectTransferPower,
+    reduce_points: effectReducePoints,
+    transfer_points: effectTransferPoints,
+    destroy_hand: effectDestroyHand,
     destroy_card: effectDestroyCard,
-    heal_power: effectHealPower,
+    heal_points: effectHealPoints,
     add_cards: effectAddCards,
     summon_cards: effectSummonCards,
-    add_power: effectAddPower,
-    boost_power: effectBoostPower,
+    add_points: effectAddPoints,
+    boost_points: effectBoostPoints,
     multiple: effectMultiple
 };
 

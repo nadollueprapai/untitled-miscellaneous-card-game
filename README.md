@@ -1,5 +1,5 @@
-# untitled-evolution-card-game
-A evolution themed card game.
+# untitled-miscellaneous-card-game
+A miscellaneous card game.
 
 The browser game is organized into `cards.js` for card definitions,
 `effects.js` for effect resolution, `roll.js` for dice rolls, and `game.js` for
@@ -7,12 +7,12 @@ gameplay and rendering.
 
 Effects can include a `condition`. Supported comparison operators are `gt`,
 `gte`, `lt`, `lte`, `eq`, and `neq`. For example, an end-of-turn effect that
-reduces up to three random enemy cards by 2 power while its owner has energy:
+reduces up to three random enemy cards by 2 points while its owner has energy:
 
 ```js
 {
     trigger: "on_turn_end",
-    type: "reduce_power",
+    type: "reduce_points",
     amount: 2,
     condition: { type: "unspent_energy" },
     target: {
@@ -55,9 +55,9 @@ Nested effects use the same condition and effect formats:
         value: 15
     },
     effects: [
-        { type: "add_power", amount: 20, target: "self" },
+        { type: "add_points", amount: 20, target: "self" },
         {
-            type: "reduce_power",
+            type: "reduce_points",
             amount: 10,
             excludeSelf: true,
             target: {
@@ -73,13 +73,13 @@ Nested effects use the same condition and effect formats:
 Target configurations can filter cards by numeric properties using `gt`,
 `gte`, `lt`, `lte`, `eq`, and `neq`. Combine filters with `and` or `or`.
 Effect amounts can count the filtered cards. This gives each friendly card in
-play power equal to the number of cards in your hand that cost at least 4 or
-have base power at least 3:
+play points equal to the number of cards in your hand that cost at least 4 or
+have base points at least 3:
 
 ```js
 {
     trigger: "on_turn_end",
-    type: "add_power",
+    type: "add_points",
     amount: {
         type: "target_count",
         target: {
@@ -89,7 +89,7 @@ have base power at least 3:
                 operator: "or",
                 conditions: [
                     { property: "cost", operator: "gte", value: 4 },
-                    { property: "basePower", operator: "gte", value: 3 }
+                    { property: "basePoints", operator: "gte", value: 3 }
                 ]
             }
         }
@@ -103,20 +103,20 @@ have base power at least 3:
 ```
 
 Use `operator: "and"` to require every condition to match. The same filter
-format works when selecting effect targets directly, for example to give power
-to friendly cards with base power at least 3:
+format works when selecting effect targets directly, for example to give points
+to friendly cards with base points at least 3:
 
 ```js
 {
     trigger: "on_turn_end",
-    type: "add_power",
+    type: "add_points",
     amount: 1,
     target: {
         owner: "self",
         zones: ["active"],
         selection: "all",
         filter: {
-            property: "basePower",
+            property: "basePoints",
             operator: "gte",
             value: 3
         }

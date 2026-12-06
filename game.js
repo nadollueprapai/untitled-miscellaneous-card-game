@@ -9,23 +9,14 @@ let isShowingRollResult = false;
 let eventNotificationTimeout = null;
 
 const STARTING_HAND_SIZE = 3;
-const MAX_TURNS = 10;
 const CARD_REVEAL_DELAY = 500;
 const EVENT_ACTION_DELAY = 450;
 const AI_THINK_DELAY = 1000;
 const EVENT_NOTIFICATION_DURATION = 3200;
 const ROLL_NOTIFICATION_DURATION = 2200;
-const PERMANENT_ENERGY_INTERVAL = 3;
-const EVENT_DURATION_TURNS = PERMANENT_ENERGY_INTERVAL;
-
-function gainPermanentEnergy(owner, amount = 1) {
-    if (!state || state.turn % PERMANENT_ENERGY_INTERVAL !== 0) {
-        return false;
-    }
-
-    owner.maxEnergy += amount;
-    return true;
-}
+const EVENT_DURATION_TURNS = 3;
+const MIN_EVENTS_PER_BATTLE = 5;
+const MAX_EVENTS_PER_BATTLE = 7;
 
 // ==================================================
 // HTML REFERENCES
@@ -82,9 +73,11 @@ function createCardInstance(definition, owner, zone = "deck") {
         id: definition.id,
         name: definition.name,
         cost: definition.cost,
-        basePower: definition.power,
-        powerModifier: 0,
-        powerBoost: 0,
+        basePoints: definition.points,
+        costReduction: definition.costReduction,
+        category: definition.category || "misc",
+        pointsModifier: 0,
+        pointsBoost: 0,
         animations: [],
         quote: definition.quote ? definition.quote : "",
         description: definition.description ? definition.description : "No description.",
@@ -111,12 +104,27 @@ function shuffle(array) {
 }
 
 function createDeck(owner) {
-    return shuffle(
-        Object.keys(CARDS).map(cardId => {
-                return createCardInstance(CARDS[cardId], owner, "deck");
-            }
-        )   
-    );
+    const unitCards = Object.values(CARDS).filter(card => card.category === "unit");
+    const landCards = Object.values(CARDS).filter(card => card.category === "land");
+    const miscCards = Object.values(CARDS).filter(card => card.category === "misc");
+
+    const lowUnits = shuffle(unitCards.filter(card => card.cost >= 1 && card.cost <= 2)).slice(0, 3);
+    const midUnits = shuffle(unitCards.filter(card => card.cost >= 3 && card.cost <= 4)).slice(0, 3);
+    const highUnits = shuffle(unitCards.filter(card => card.cost >= 5)).slice(0, 1);
+    const lands = shuffle(landCards).slice(0, 3);
+    const miscellaneous = shuffle(miscCards).slice(0, 5);
+
+    const deckDefinitions = [
+        ...lowUnits.flatMap(card => Array(3).fill(card)),
+        ...midUnits.flatMap(card => Array(3).fill(card)),
+        ...highUnits.flatMap(card => Array(3).fill(card)),
+        ...lands.flatMap(card => Array(3).fill(card)),
+        ...miscellaneous.flatMap(card => Array(3).fill(card))
+    ];
+
+    return shuffle(deckDefinitions.map(definition =>
+        createCardInstance(definition, owner, "deck")
+    ));
 }
 
 function markCardAnimation(card, animation) {
@@ -125,13 +133,13 @@ function markCardAnimation(card, animation) {
     }
 }
 
-function markCardPowerChange(card, change) {
+function markCardPointsChange(card, change) {
     if (change === 0) return;
 
     card.animations = card.animations.filter(
-        animation => animation !== "power-up" && animation !== "power-down"
+        animation => animation !== "points-up" && animation !== "points-down"
     );
-    markCardAnimation(card, change > 0 ? "power-up" : "power-down");
+    markCardAnimation(card, change > 0 ? "points-up" : "points-down");
 }
 
 function delay(milliseconds) {
@@ -154,6 +162,33 @@ function createSide(name) {
     side.deck = createDeck(side);
 
     return side;
+}
+
+function logDeckComposition(owner) {
+    const components = [
+        ["low units", card => card.category === "unit" && card.cost >= 1 && card.cost <= 2],
+        ["mid units", card => card.category === "unit" && card.cost >= 3 && card.cost <= 4],
+        ["high units", card => card.category === "unit" && card.cost >= 5],
+        ["lands", card => card.category === "land"],
+        ["miscellaneous", card => card.category === "misc"]
+    ];
+
+    log(`${owner.name}'s starting deck composition:`);
+
+    for (const [componentName, matchesComponent] of components) {
+        const cardCounts = new Map();
+        const cards = owner.deck.filter(matchesComponent);
+
+        for (const card of cards) {
+            cardCounts.set(card.name, (cardCounts.get(card.name) || 0) + 1);
+        }
+
+        const summary = [...cardCounts]
+            .map(([name, count]) => `${name} x${count}`)
+            .join(", ") || "none";
+
+        log(`${componentName} ${cards.length}x: ${summary}`);
+    }
 }
 
 function drawCards(owner, amount, includeDrawBonus = true) {
@@ -185,8 +220,10 @@ function drawCards(owner, amount, includeDrawBonus = true) {
 
         if (owner === state.player) {
             state.stats.playerCardsDrawn++;
+            state.currentTurnStats.playerCardsDrawn++;
         } else {
             state.stats.enemyCardsDrawn++;
+            state.currentTurnStats.enemyCardsDrawn++;
         }
     }
 
@@ -194,23 +231,22 @@ function drawCards(owner, amount, includeDrawBonus = true) {
 }
 
 function createEventDeck() {
-    return shuffle(
+    const eventCount = MIN_EVENTS_PER_BATTLE + Math.floor(
+        Math.random() * (MAX_EVENTS_PER_BATTLE - MIN_EVENTS_PER_BATTLE + 1)
+    );
+    const availableEvents = shuffle(
         Object.values(EVENTS).map(event => ({ ...event }))
     );
+
+    return availableEvents.slice(0, eventCount);
 }
 
 async function drawEvent() {
     const battleState = state;
 
-    if (state.eventDeck.length === 0) {
-        state.eventDeck = shuffle(state.eventDiscardPile);
-        state.eventDiscardPile = [];
-    }
-
     const event = state.eventDeck.pop();
     if (!event) return null;
 
-    state.eventDiscardPile.push(event);
     state.currentEvent = event;
     state.currentEventTurnsRemaining = EVENT_DURATION_TURNS;
     for (const owner of [state.player, state.enemy]) {
@@ -221,6 +257,8 @@ async function drawEvent() {
     showEventNotification(event);
     log(`Event: ${event.name}.`);
     await applyEvent(event, false, battleState);
+    if (state !== battleState) return event;
+    runActiveTrigger("on_event_start");
     return event;
 }
 
@@ -262,10 +300,7 @@ function eventEffectModifyTurn(effect) {
     }
 
     if (Number.isFinite(effect.cardCost)) {
-        state.turnModifiers.cardCost = Math.max(
-            0,
-            state.turnModifiers.cardCost + effect.cardCost
-        );
+        state.turnModifiers.cardCost += effect.cardCost;
     }
 
     if (Number.isFinite(effect.drawBonus)) {
@@ -274,10 +309,98 @@ function eventEffectModifyTurn(effect) {
             state.turnModifiers.drawBonus + effect.drawBonus
         );
     }
+
+    if (effect.destructionProtection) {
+        state.turnModifiers.destructionProtection = true;
+    }
+
+    if (effect.suppressEndTurnEffects) {
+        state.turnModifiers.suppressEndTurnEffects = true;
+    }
+
+    if (effect.eclipseDestruction) {
+        state.turnModifiers.eclipseDestruction = true;
+    }
 }
 
 function getModifiedCardCost(card) {
-    return Math.max(0, card.cost + state.turnModifiers.cardCost);
+    const side = card.owner === state.player ? "player" : "enemy";
+    let reduction = 0;
+
+    switch (card.costReduction) {
+        case "events_passed":
+            reduction = state.eventsPassed;
+            break;
+        case "cards_played_last_turn":
+            reduction = state.lastTurnStats[
+                side === "player" ? "playerCardsPlayed" : "enemyCardsPlayed"
+            ];
+            break;
+        case "unspent_energy":
+            reduction = card.owner.energy;
+            break;
+        case "unspent_energy_last_turn":
+            reduction = state.stats[
+                side === "player"
+                    ? "playerUnspentEnergyLastTurn"
+                    : "enemyUnspentEnergyLastTurn"
+            ];
+            break;
+        case "total_unspent_energy":
+            reduction = state.stats[
+                side === "player"
+                    ? "playerTotalUnspentEnergy"
+                    : "enemyTotalUnspentEnergy"
+            ];
+            break;
+        case "cards_drawn_last_turn":
+            reduction = state.lastTurnStats[
+                side === "player" ? "playerCardsDrawn" : "enemyCardsDrawn"
+            ];
+            break;
+        case "destroyed_cards":
+            reduction = card.owner.destroyedCards.length;
+            break;
+    }
+
+    for (const effect of card.effects || []) {
+        if (
+            effect.trigger === "on_cost_calculation" &&
+            effect.type === "cost_reduction"
+        ) {
+            if (Number.isFinite(effect.amount)) {
+                reduction += effect.amount;
+            } else if (effect.amount?.type === "unspent_energy_last_turn") {
+                reduction += state.stats[
+                    side === "player"
+                        ? "playerUnspentEnergyLastTurn"
+                        : "enemyUnspentEnergyLastTurn"
+                ];
+            } else if (effect.amount?.type === "total_unspent_energy") {
+                reduction += Math.min(effect.maxReduction ?? Infinity, state.stats[
+                    side === "player"
+                        ? "playerTotalUnspentEnergy"
+                        : "enemyTotalUnspentEnergy"
+                ]);
+            } else if (effect.amount?.type === "unspent_energy") {
+                reduction += card.owner.energy;
+            }
+        }
+    }
+
+    return Math.max(
+        0,
+        card.cost + state.turnModifiers.cardCost - Math.min(reduction, 5)
+    );
+}
+
+function createTurnStats() {
+    return {
+        playerCardsPlayed: 0,
+        enemyCardsPlayed: 0,
+        playerCardsDrawn: 0,
+        enemyCardsDrawn: 0
+    };
 }
 
 async function eventEffectDrawCards(effect, event, context) {
@@ -334,11 +457,91 @@ function eventEffectDestroyChance(effect) {
         showRollResult(roll, 100, state.currentEvent.name, destroyed);
 
         if (!destroyed) continue;
-        if (isProtectedFromDestruction(card)) {
-            log(`${card.name} resisted ${state.currentEvent.name}.`);
-            continue;
-        }
 
+        if (moveTarget(card, "destroyed", "destroy")) {
+            log(`${card.name} was destroyed by ${state.currentEvent.name}.`);
+        }
+    }
+}
+
+async function eventEffectSummonRandomCard(effect, event, context) {
+    const battleState = context.battleState;
+
+    for (const owner of [state.player, state.enemy]) {
+        if (state !== battleState) return;
+
+        const card = randomItem(owner.hand);
+        if (!card) continue;
+
+        if (moveTarget(card, "active", "play")) {
+            log(`${card.name} was summoned to ${owner.name}'s board by ${state.currentEvent.name}.`);
+            render();
+            await delay(EVENT_ACTION_DELAY);
+        }
+    }
+}
+
+async function eventEffectDrawFilteredCards(effect, event, context) {
+    const battleState = context.battleState;
+
+    for (const owner of [state.player, state.enemy]) {
+        for (let i = 0; i < (effect.amount ?? 1); i++) {
+            if (state !== battleState) return;
+
+            const card = selectTargets(
+                {
+                    owner: "self",
+                    zones: ["deck"],
+                    selection: "random",
+                    count: 1,
+                    filter: effect.filter
+                },
+                {
+                    owner,
+                    opponent: getOpponent(owner)
+                }
+            )[0];
+
+            if (!card) break;
+
+            if (moveTarget(card, "hand", "draw") && owner === state.player) {
+                state.stats.playerCardsDrawn++;
+                state.currentTurnStats.playerCardsDrawn++;
+            } else if (card.owner === state.enemy) {
+                state.stats.enemyCardsDrawn++;
+                state.currentTurnStats.enemyCardsDrawn++;
+            }
+
+            render();
+            await delay(EVENT_ACTION_DELAY);
+        }
+    }
+}
+
+function eventEffectDestroyRandomUnit(effect, event, context) {
+    for (const owner of [state.player, state.enemy]) {
+        const units = owner.activeCards.filter(card => card.category === "unit");
+        const card = randomItem(units);
+        if (!card) continue;
+
+        if (moveTarget(card, "destroyed", "destroy")) {
+            log(`${card.name} was destroyed by ${state.currentEvent.name}.`);
+        }
+    }
+}
+
+function eventEffectLunarEclipse() {
+    for (const owner of [state.player, state.enemy]) {
+        const cards = [...owner.activeCards];
+        if (cards.length === 0) continue;
+
+        const roll = rollDie(100);
+        const destroyed = roll <= 50;
+        showRollResult(roll, 100, state.currentEvent.name, destroyed);
+
+        if (!destroyed) continue;
+
+        const card = randomItem(cards);
         if (moveTarget(card, "destroyed", "destroy")) {
             log(`${card.name} was destroyed by ${state.currentEvent.name}.`);
         }
@@ -372,7 +575,10 @@ async function eventEffectSetHandSize(effect, event, context) {
 const EVENT_EFFECT_HANDLERS = {
     modify_turn: eventEffectModifyTurn,
     draw_cards: eventEffectDrawCards,
+    draw_filtered_cards: eventEffectDrawFilteredCards,
+    summon_random_card: eventEffectSummonRandomCard,
     destroy_random_card: eventEffectDestroyRandomCard,
+    destroy_random_unit: eventEffectDestroyRandomUnit,
     destroy_chance: eventEffectDestroyChance,
     set_hand_size: eventEffectSetHandSize
 };
@@ -433,6 +639,10 @@ async function applyEvent(event, persistentOnly = false, battleState = state) {
 
 async function startTurn(turn) {
     const battleState = state;
+    if (state.turn > 0) {
+        state.lastTurnStats = { ...state.currentTurnStats };
+    }
+    state.currentTurnStats = createTurnStats();
     state.turn = turn;
     state.turnModifiers = {
         energy: {
@@ -441,7 +651,10 @@ async function startTurn(turn) {
         },
         drawCost: 1,
         cardCost: 0,
-        drawBonus: 0
+        drawBonus: 0,
+        destructionProtection: false,
+        suppressEndTurnEffects: false,
+        eclipseDestruction: false
     };
 
     for (const owner of [state.player, state.enemy]) {
@@ -457,6 +670,10 @@ async function startTurn(turn) {
     }
     if (state !== battleState) return;
 
+    if (state.turnModifiers.eclipseDestruction) {
+        eventEffectLunarEclipse();
+    }
+
     state.phase = "player";
     runActiveTrigger("on_turn_start");
 
@@ -464,6 +681,7 @@ async function startTurn(turn) {
         `Turn ${state.turn}: You have ${state.player.energy} energy. Select cards to play.`
     );
 }
+
 
 function drawCardForEnergy(owner) {
     const cost = state.turnModifiers.drawCost;
@@ -552,12 +770,13 @@ function setMessage(message) {
 
 async function createBattle() {
     nextInstanceId = 1;
+    const eventDeck = createEventDeck();
 
     state = {
 
         turn: 0,
 
-        maxTurns: MAX_TURNS,
+        maxTurns: eventDeck.length * EVENT_DURATION_TURNS,
 
         phase: "resolving",
 
@@ -576,15 +795,22 @@ async function createBattle() {
             playerCardsDrawn: 0,
             enemyCardsDrawn: 0,
 
-            totalCardsPlayed: 0
+            totalCardsPlayed: 0,
+
+            playerUnspentEnergyLastTurn: 0,
+            enemyUnspentEnergyLastTurn: 0,
+            playerTotalUnspentEnergy: 0,
+            enemyTotalUnspentEnergy: 0
         },
+        currentTurnStats: createTurnStats(),
+        lastTurnStats: createTurnStats(),
+        eventsPassed: 0,
 
         playOrder: [],
 
         log: [],
 
-        eventDeck: createEventDeck(),
-        eventDiscardPile: [],
+        eventDeck,
         currentEvent: null,
         currentEventTurnsRemaining: 0,
         turnModifiers: {
@@ -594,11 +820,16 @@ async function createBattle() {
             },
             drawCost: 1,
             cardCost: 0,
-            drawBonus: 0
+            drawBonus: 0,
+            destructionProtection: false,
+            suppressEndTurnEffects: false,
+            eclipseDestruction: false
         }
         
     };
 
+    logDeckComposition(state.player);
+    logDeckComposition(state.enemy);
 
     // Both players draw their starting hands.
     for (let i = 0; i < STARTING_HAND_SIZE; i++) {
@@ -658,7 +889,7 @@ function playCard(owner, handIndex) {
     }
 
     log(
-        `${owner.name} committed ${card.name} (cost ${cost}, power ${card.basePower}).`
+        `${owner.name} committed ${card.name} (cost ${cost}, points ${card.basePoints}).`
     );
 
     return true;
@@ -711,7 +942,7 @@ function chooseEnemyCard() {
             );
 
             return (
-                (entry.card.basePower + bonus) /
+                (entry.card.basePoints + bonus) /
                 Math.max(1, getModifiedCardCost(entry.card))
             );
 
@@ -778,9 +1009,9 @@ async function enemyTurn() {
 
 async function revealPendingCards() {
     const resolvingState = state;
-    const playerPower = getTotalPower(state.player);
-    const enemyPower = getTotalPower(state.enemy);
-    const firstSide = playerPower >= enemyPower ? state.player : state.enemy;
+    const playerPoints = getTotalPoints(state.player);
+    const enemyPoints = getTotalPoints(state.enemy);
+    const firstSide = playerPoints >= enemyPoints ? state.player : state.enemy;
     const secondSide = firstSide === state.player ? state.enemy : state.player;
     const revealQueue = [
         ...firstSide.pendingCards.map(card => ({ card, owner: firstSide })),
@@ -805,15 +1036,17 @@ async function revealPendingCards() {
 
             if (owner === state.player) {
                 state.stats.playerCardsPlayed++;
+                state.currentTurnStats.playerCardsPlayed++;
             } else {
                 state.stats.enemyCardsPlayed++;
+                state.currentTurnStats.enemyCardsPlayed++;
             }
             state.stats.totalCardsPlayed++;
 
             log(
                 `${owner.name} revealed ${card.name} (cost ${
                     getModifiedCardCost(card)
-                }, power ${card.basePower}).`
+                }, points ${card.basePoints}).`
             );
             notifyCardPlayed(card, owner);
         }
@@ -829,12 +1062,31 @@ async function revealPendingCards() {
 async function finishTurnResolution() {
     log("Opponent ended its turn.");
 
-    runActiveTrigger("on_turn_end");
+    if (!state.turnModifiers.suppressEndTurnEffects) {
+        runActiveTrigger("on_turn_end");
+    }
+
+    if (state.currentEvent?.id === "overpopulation") {
+        eventEffectDestroyRandomUnit(
+            { amount: 1 },
+            state.currentEvent,
+            { battleState: state }
+        );
+    }
 
     state.currentEventTurnsRemaining = Math.max(
         0,
         state.currentEventTurnsRemaining - 1
     );
+    if (state.currentEventTurnsRemaining === 0) {
+        state.eventsPassed++;
+        runActiveTrigger("on_event_end");
+    }
+
+    state.stats.playerUnspentEnergyLastTurn = state.player.energy;
+    state.stats.enemyUnspentEnergyLastTurn = state.enemy.energy;
+    state.stats.playerTotalUnspentEnergy += state.player.energy;
+    state.stats.enemyTotalUnspentEnergy += state.enemy.energy;
 
     // Check whether the battle is over.
     if (state.turn >= state.maxTurns) {
@@ -891,19 +1143,19 @@ function finishBattle() {
     state.phase = "finished";
 
 
-    const playerPower = getTotalPower(state.player);
+    const playerPoints = getTotalPoints(state.player);
 
-    const enemyPower = getTotalPower(state.enemy);
+    const enemyPoints = getTotalPoints(state.enemy);
 
 
     let result;
 
 
-    if (playerPower > enemyPower) {
+    if (playerPoints > enemyPoints) {
 
         result = "You win!";
 
-    } else if (enemyPower > playerPower) {
+    } else if (enemyPoints > playerPoints) {
 
         result = "Opponent wins.";
 
@@ -915,12 +1167,12 @@ function finishBattle() {
 
 
     setMessage(
-        `${result} Final score: You ${playerPower} — Opponent ${enemyPower}.`
+        `${result} Final score: You ${playerPoints} — Opponent ${enemyPoints}.`
     );
 
 
     log(
-        `Battle finished. ${result} Final score: ${playerPower} to ${enemyPower}.`
+        `Battle finished. ${result} Final score: ${playerPoints} to ${enemyPoints}.`
     );
 
 
@@ -959,18 +1211,18 @@ function escapeHtml(value) {
 
 function cardMarkup(card, owner, options = {}) {
 
-    const power = getPower(card, owner);
+    const points = getPoints(card, owner);
     const cost = card.zone === "hand"
         ? getModifiedCardCost(card)
         : card.cost;
 
-    if (card.lastRenderedPower !== undefined) {
+    if (card.lastRenderedPoints !== undefined) {
         card.animations = card.animations.filter(
-            animation => animation !== "power-up" && animation !== "power-down"
+            animation => animation !== "points-up" && animation !== "points-down"
         );
-        markCardPowerChange(card, power - card.lastRenderedPower);
+        markCardPointsChange(card, points - card.lastRenderedPoints);
     }
-    card.lastRenderedPower = power;
+    card.lastRenderedPoints = points;
 
     const animations = [
         ...new Set([
@@ -1018,6 +1270,12 @@ function cardMarkup(card, owner, options = {}) {
             </span>
             -->
 
+            <span
+                class="card-category card-category--${escapeHtml(card.category || "misc")}"
+                title="${escapeHtml(card.category || "misc")} card"
+                aria-label="${escapeHtml(card.category || "misc")} card"
+            ></span>
+
             <span class="card-name">
                 ${escapeHtml(card.name)}
             </span>
@@ -1032,11 +1290,13 @@ function cardMarkup(card, owner, options = {}) {
 
             <span class="card-stats">
 
-                <div>${cost} DNA</div>
+                <div>${cost} Energy</div>
             
-                <span>BP: ${card.basePower}</span>
+                <!--
+                <span>Base: ${card.basePoints}</span>
+                -->
             
-                <strong>AP: ${power}</strong>
+                <strong>${points} Points</strong>
             
             </span>
 
@@ -1064,7 +1324,7 @@ function renderBoard(owner, container) {
 
         container.innerHTML = `
             <p class="empty-state">
-                No traits played yet.
+                No cards played yet.
             </p>
         `;
 
@@ -1193,11 +1453,11 @@ function render() {
 
 
     elements.playerScore.textContent =
-        String(getTotalPower(state.player));
+        String(getTotalPoints(state.player));
 
 
     elements.enemyScore.textContent =
-        String(getTotalPower(state.enemy));
+        String(getTotalPoints(state.enemy));
 
     elements.playerBoardDeckCount.textContent =
         String(state.player.deck.length);

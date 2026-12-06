@@ -56,6 +56,19 @@ function moveTarget(card, destination, reason = null) {
 
     if (card.zone === destination) return false;
 
+    if (
+        destination === "destroyed" &&
+        sourceCollection !== card.owner.destroyedCards &&
+        isProtectedFromDestruction(card)
+    ) {
+        if (state?.turnModifiers?.destructionProtection) {
+            log(`${card.name} was protected from destruction by Harmony.`);
+        } else {
+            log(`${card.name} resisted destruction.`);
+        }
+        return false;
+    }
+
     const index = sourceCollection.findIndex(
         existingCard => existingCard.instanceId === card.instanceId
     );
@@ -120,6 +133,13 @@ function moveTarget(card, destination, reason = null) {
 }
 
 function compareNumericValues(actual, operator, expected) {
+    if (operator === "eq") {
+        return actual === expected;
+    }
+    if (operator === "neq") {
+        return actual !== expected;
+    }
+
     if (!Number.isFinite(actual) || !Number.isFinite(expected)) {
         console.warn("Comparison values must be finite numbers.");
         return false;
@@ -317,42 +337,42 @@ function selectTargets(config, context) {
 
 
     // ==============================================
-    // HANDLE POWER-BASED SELECTION
+    // HANDLE POINT-BASED SELECTION
     // ==============================================
 
     if (
-        selection === "highest_power" ||
-        selection === "lowest_power"
+        selection === "highest_points" ||
+        selection === "lowest_points"
     ) {
 
         const groups = new Map();
 
         for (const candidate of filteredCandidates) {
 
-            const power = getPower(
+            const points = getPoints(
                 candidate,
                 candidate.owner
             );
 
-            if (!groups.has(power)) {
-                groups.set(power, []);
+            if (!groups.has(points)) {
+                groups.set(points, []);
             }
 
-            groups.get(power).push(candidate);
+            groups.get(points).push(candidate);
 
         }
 
-        const powers = [...groups.keys()].sort(
-            (a, b) => selection === "highest_power"
+        const pointss = [...groups.keys()].sort(
+            (a, b) => selection === "highest_points"
                 ? b - a
                 : a - b
         );
 
         const selected = [];
 
-        for (const power of powers) {
+        for (const points of pointss) {
 
-            const group = groups.get(power);
+            const group = groups.get(points);
 
             const remaining = targetCount - selected.length;
 
@@ -373,7 +393,7 @@ function selectTargets(config, context) {
             }
 
         }
-        console.log("Selected targets based on power:", selected);
+        console.log("Selected targets based on points:", selected);
         return selected;
 
     }

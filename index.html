@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>untitled evolution card game</title>
+    <title>untitled miscellaneous card game</title>
     <link rel="stylesheet" href="styles.css">
     <style></style>
 </head>
@@ -15,8 +15,8 @@
     <section id="main-menu" class="main-menu">
         <div class="menu-content">
             <p class="eyebrow">a game by nadol lueprapai</p>
-            <h1>untitled evolution card game</h1>
-            <p class="muted">shape your species.</p>
+            <h1>untitled miscellaneous card game</h1>
+            <p class="muted">have fun.</p>
 
             <div class="menu-actions">
                 <button id="play-button" class="button">play</button>
@@ -28,10 +28,10 @@
             <section id="instructions" class="instructions hidden">
                 <h2>How to Play</h2>
                 <ol>
-                    <li>Each battle lasts 10 turns. Energy refills to its maximum at the start of each turn. Each new event increases the maximum energy by 1, starting at 1 on turn 1. Cards and events can modify energy.</li>
-                    <li>Spend energy to play cards or draw cards. A new event is drawn every 3 turns.</li>
+                    <li>Each battle lasts 15–21 turns, with 5–7 random events lasting 3 turns each. Energy refills to its maximum at the start of each turn. Each new event increases the maximum energy by 1, starting at 1 on turn 1. Cards and events can modify energy.</li>
+                    <li>Spend energy to play cards or draw cards. A new event is drawn every 3 turns, and each battle uses a random selection of events.</li>
                     <li>You and your opponent choose cards simultaneously. The leading side reveals first, and card effects resolve as cards are revealed.</li>
-                    <li>Cards stay in play until destroyed. The side with the most total power after turn 10 wins.</li>
+                    <li>Cards stay in play until destroyed. The side with the most total points when the final event ends wins.</li>
                     <li>There is no maximum hand size.</li>
                 </ol>
             </section>
@@ -47,8 +47,8 @@
 
         <header class="game-header">
             <div>
-                <h1>Evolution Card Game</h1>
-                <p class="muted">Adapt to survive.</p>
+                <h1>Untitled Miscellaneous Card Game</h1>
+                <p class="muted">...</p>
             </div>
             <div class="header-actions">
                 <button id="main-menu-button" class="button secondary-button">
@@ -67,7 +67,7 @@
 
             <div class="status-item">
                 <span class="status-label">Turn</span>
-                <strong id="turn-value" class="status-value">1 / 5</strong>
+                <strong id="turn-value" class="status-value">-</strong>
             </div>
 
             <div class="status-item">
@@ -104,7 +104,7 @@
                     <h2>You</h2>
 
                     <div class="score">
-                        <div><span id="player-score">0</span> power</div>
+                        <div><span id="player-score">0</span> Points</div>
                         <div class="score-details">
                             <span><span id="player-board-deck-count">0</span> deck</span>
                             <span><span id="player-board-hand-count">0</span> hand</span>
@@ -113,7 +113,7 @@
                 </div>
 
                 <div id="player-board" class="card-row">
-                    <p class="empty-state">No traits played yet.</p>
+                    <p class="empty-state">No cards played yet.</p>
                 </div>
 
             </section>
@@ -125,7 +125,7 @@
                     <h2>Opponent</h2>
 
                     <div class="score">
-                        <div><span id="enemy-score">0</span> power</div>
+                        <div><span id="enemy-score">0</span> Points</div>
                         <div class="score-details">
                             <span><span id="enemy-board-deck-count">0</span> deck</span>
                             <span><span id="enemy-board-hand-count">0</span> hand</span>
@@ -134,7 +134,7 @@
                 </div>
 
                 <div id="enemy-board" class="card-row">
-                    <p class="empty-state">No traits played yet.</p>
+                    <p class="empty-state">No cards played yet.</p>
                 </div>
 
             </section>
@@ -182,6 +182,9 @@
     </section>
 
 </main>
+<script src="cards.unit.js"></script>
+<script src="cards.misc.js"></script>
+<script src="cards.land.js"></script>
 <script src="cards.js"></script>
 <script src="events.js"></script>
 <script src="game.js"></script>
