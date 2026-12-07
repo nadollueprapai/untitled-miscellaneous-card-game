@@ -39,15 +39,25 @@ const EVENTS = {
         id: "age_of_dragons",
         name: "Age Of Dragons",
         quote: "placeholder",
-        description: "When this event begins, each player draws a card that costs more than 5.",
+        description: "When this event begins, each player draws a unit that costs more than 5.",
         effects: [
             {
                 type: "draw_filtered_cards",
                 amount: 1,
                 filter: {
-                    property: "cost",
-                    operator: "gt",
-                    value: 5
+                    operator: "and",
+                    conditions: [
+                        {
+                            property: "category",
+                            operator: "eq",
+                            value: "unit"
+                        },
+                        {
+                            property: "cost",
+                            operator: "gt",
+                            value: 5
+                        }
+                    ]
                 }
             }
         ]
