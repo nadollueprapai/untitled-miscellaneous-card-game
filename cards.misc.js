@@ -500,13 +500,13 @@ const MISC_CARDS = {
         "cost": 5,
         "points": 0,
         "quote": "",
-        "description": "Ongoing: Gains 1 point for each card played this game, up to 5 points.",
+        "description": "Ongoing: Gains 1 point for each card played this game, up to 15 points.",
         "effects": [
             {
                 "trigger": "ongoing",
                 "type": "scale_points",
                 "amount": 1,
-                "maxPoints": 5,
+                "maxPoints": 15,
                 "scaleType": "stat_count",
                 "stat": "totalCardsPlayed"
             }
@@ -519,13 +519,12 @@ const MISC_CARDS = {
         "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "Ongoing: Has points equal to the highest points of any card in play, up to 5 points.",
+        "description": "Ongoing: Has points equal to the highest points of any card in play, with no maximum",
         "effects": [
             {
                 "trigger": "ongoing",
                 "type": "scale_points",
                 "amount": 1,
-                "maxPoints": 5,
                 "scaleType": "target_points",
                 "countTargets": {
                     "owner": "both",
@@ -1016,7 +1015,7 @@ const MISC_CARDS = {
         "cost": 3,
         "points": 3,
         "quote": "",
-        "description": "End of turn: Gain 1 energy next turn for each point of unspent energy this turn, up to 1 energy.",
+        "description": "End of turn: Gain 1 energy next turn for each point of unspent energy this turn, up to 3 energy.",
         "effects": [
             {
                 "trigger": "on_turn_end",
@@ -1024,7 +1023,31 @@ const MISC_CARDS = {
                 "amount": 1,
                 "duration": "next_turn",
                 "condition": {
-                    "type": "unspent_energy"
+                    "type": "unspent_energy",
+                    "operator": "gte",
+                    "value": 1
+                }
+            },
+            {
+                "trigger": "on_turn_end",
+                "type": "modify_energy",
+                "amount": 1,
+                "duration": "next_turn",
+                "condition": {
+                    "type": "unspent_energy",
+                    "operator": "gte",
+                    "value": 2
+                }
+            },
+            {
+                "trigger": "on_turn_end",
+                "type": "modify_energy",
+                "amount": 1,
+                "duration": "next_turn",
+                "condition": {
+                    "type": "unspent_energy",
+                    "operator": "gte",
+                    "value": 3
                 }
             }
         ],

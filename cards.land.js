@@ -246,15 +246,15 @@ const LAND_CARDS = {
         "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. If you roll 15 or more, reduce a random enemy card by 2 points.",
+        "description": "On event end: Roll a d20. If you roll 15 or more, reduce a random enemy card by 2 points. Repeat this 10 times.",
         "effects": [
-            {
-                "trigger": "on_turn_start",
+            ...Array.from({ length: 10 }).map(() => ({
+                "trigger": "on_event_end",
                 "type": "reduce_points",
                 "amount": 2,
                 "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 },
                 "target": { "owner": "enemy", "zones": ["active"], "selection": "random", "count": 1 }
-            }
+            }))
         ],
         "category": "land"
     },
@@ -304,15 +304,15 @@ const LAND_CARDS = {
         "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. On a 10 or higher, give 1 point to a random friendly card.",
+        "description": "Start of turn: Roll a d20. On a 10 or higher, give 1 point to a random friendly card. Repeat this 5 times.",
         "effects": [
-            {
-                "trigger": "on_turn_start",
-                "type": "add_points",
-                "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 10 },
-                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
-            }
+                ...Array.from({ length: 5 }).map(() => ({
+                    "trigger": "on_turn_start",
+                    "type": "add_points",
+                    "amount": 1,
+                    "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 10 },
+                    "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 } 
+                }))
         ],
         "category": "land"
     }

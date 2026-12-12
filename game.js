@@ -186,8 +186,9 @@ function logDeckComposition(owner) {
         const summary = [...cardCounts]
             .map(([name, count]) => `${name} x${count}`)
             .join(", ") || "none";
-
-        log(`${componentName} ${cards.length}x: ${summary}`);
+        if (componentName === "miscellaneous") {
+            log(`${componentName} ${cards.length}x: ${summary}`);
+        }
     }
 }
 
