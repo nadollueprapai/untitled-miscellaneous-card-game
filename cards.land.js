@@ -367,7 +367,7 @@ const LAND_CARDS = {
         "cost": 2,
         "points": 0,
         "quote": "",
-        "description": "Nothing special, just a nice place to relax.",
+        "description": "",
         "effects": [],
         "category": "land"
     },
@@ -377,7 +377,7 @@ const LAND_CARDS = {
         "cost": 3,
         "points": 0,
         "quote": "",
-        "description": "Useless, for now.",
+        "description": "",
         "effects": [],
         "category": "land"
     },
@@ -387,7 +387,137 @@ const LAND_CARDS = {
         "cost": 5,
         "points": 0,
         "quote": "",
-        "description": "Mysterious and intriguing, but no real effect for now.",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "pyramids": {
+        "id":"pyramids",
+        "name":"Pyramids",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "palace": {
+        "id":"palace",
+        "name":"Palace",
+        "cost": 4,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "citadel": {
+        "id":"citadel",
+        "name":"Citadel",
+        "cost": 5,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "bank": {
+        "id":"bank",
+        "name":"Bank",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "nuclearpowerplant": {
+        "id":"nuclearpowerplant",
+        "name":"Nuclear Power Plant",
+        "cost": 6,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "radardish": {
+        "id":"radardish",
+        "name":"Radar Dish",
+        "cost": 4,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "lumberyard": {
+        "id":"lumberyard",
+        "name":"Lumberyard",
+        "cost": 2,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "forest": {
+        "id":"forest",
+        "name":"Forest",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "orchard": {
+        "id":"orchard",
+        "name":"Orchard",
+        "cost": 4,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "vineyard": {
+        "id":"vineyard",
+        "name":"Vineyard",
+        "cost": 5,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "waterfall": {
+        "id":"waterfall",
+        "name":"Waterfall",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "toriigate": {
+        "id":"toriigate",
+        "name":"Torii Gate",
+        "cost": 4,
+        "points": 0,
+        "quote": "",
+        "description": "",
+        "effects": [],
+        "category": "land"
+    },
+    "bambooforest": {
+        "id":"bambooforest",
+        "name":"Bamboo Forest",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "",
         "effects": [],
         "category": "land"
     }
