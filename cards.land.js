@@ -6,7 +6,7 @@ const LAND_CARDS = {
         "cost": 2,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: 25% chance to gain 1 energy for this turn.",
+        "description": "Start of turn: Roll a d20. On a result of 15 or more, gain 1 energy for this turn.",
         "effects": [
             {
                 "trigger": "on_turn_start",
@@ -16,8 +16,8 @@ const LAND_CARDS = {
                 "condition": {
                     "type": "roll",
                     "sides": 20,
-                    "operator": "lte",
-                    "value": 5
+                    "operator": "gte",
+                    "value": 15
                 }
             }
         ],
@@ -26,15 +26,15 @@ const LAND_CARDS = {
     "misty_mountain": {
         "id": "misty_mountain",
         "name": "Misty Mountain",
-        "cost": 5,
+        "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "When you play a card: Give that card 1 point.",
+        "description": "When you play a card: Give that card 3 points.",
         "effects": [
             {
                 "trigger": "on_card_played",
                 "type": "add_points",
-                "amount": 1,
+                "amount": 3,
                 "target": "played_card"
             }
         ],
@@ -43,10 +43,10 @@ const LAND_CARDS = {
     "mines": {
         "id": "mines",
         "name": "Mines",
-        "cost": 3,
+        "cost": 1,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: 25% chance to draw a card.",
+        "description": "Start of turn: Roll a d20. On a result of 15 or more, draw a card.",
         "effects": [
             {
                 "trigger": "on_turn_start",
@@ -55,8 +55,8 @@ const LAND_CARDS = {
                 "condition": {
                     "type": "roll",
                     "sides": 20,
-                    "operator": "lte",
-                    "value": 5
+                    "operator": "gte",
+                    "value": 15
                 }
             }
         ],
@@ -65,7 +65,7 @@ const LAND_CARDS = {
     "observatory": {
         "id": "observatory",
         "name": "Observatory",
-        "cost": 4,
+        "cost": 3,
         "points": 0,
         "quote": "",
         "description": "Start of turn: Roll a d20. If you roll 15 or more, draw 2 cards.",
@@ -87,10 +87,10 @@ const LAND_CARDS = {
     "cactus_desert": {
         "id": "cactus_desert",
         "name": "Cactus Desert",
-        "cost": 4,
+        "cost": 3,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. On a result of 10 or more, reduce up to 2 random enemy cards in play by 1 point.",
+        "description": "Start of turn: Roll a d20. On a result of 10 or more, reduce up to 5 random enemy cards in play by 1 point.",
         "effects": [
             {
                 "trigger": "on_turn_start",
@@ -106,7 +106,7 @@ const LAND_CARDS = {
                     "owner": "enemy",
                     "zones": ["active"],
                     "selection": "random",
-                    "count": 2
+                    "count": 5
                 }
             }
         ],
@@ -137,16 +137,16 @@ const LAND_CARDS = {
     "lake": {
         "id": "lake",
         "name": "Lake",
-        "cost": 3,
+        "cost": 2,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: 25% chance to draw a card.",
+        "description": "Start of turn: Roll a d20. On a result of 18 or more, draw 2 cards.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "draw_cards",
-                "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "lte", "value": 5 }
+                "amount": 2,
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 18 }
             }
         ],
         "category": "land"
@@ -157,14 +157,14 @@ const LAND_CARDS = {
         "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: 25% chance to give a random friendly card 1 point.",
+        "description": "Start of turn: Roll a d20. On a result of 15 or more, give up to 2 random friendly cards 5 points.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "add_points",
-                "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "lte", "value": 5 },
-                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
+                "amount": 5,
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 },
+                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 2 }
             }
         ],
         "category": "land"
@@ -175,13 +175,13 @@ const LAND_CARDS = {
         "cost": 3,
         "points": 0,
         "quote": "",
-        "description": "When you play a card: 25% chance to draw a card.",
+        "description": "When you play a card: Roll a d20. If you roll 12 or more, draw a card.",
         "effects": [
             {
                 "trigger": "on_card_played",
                 "type": "draw_cards",
                 "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "lte", "value": 5 }
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 12 }
             }
         ],
         "category": "land"
@@ -192,14 +192,14 @@ const LAND_CARDS = {
         "cost": 4,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. If you roll 15 or more, gain 1 energy for this turn.",
+        "description": "Start of turn: Roll a d20. If you roll 5 or more, gain 2 energy for this turn.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "modify_energy",
-                "amount": 1,
+                "amount": 2,
                 "duration": "this_turn",
-                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 }
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 5 }
             }
         ],
         "category": "land"
@@ -210,14 +210,14 @@ const LAND_CARDS = {
         "cost": 3,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. If you roll 15 or more, give 5 random friendly cards 1 point.",
+        "description": "Start of turn: Roll a d20. If you roll 10 or more, give 3 random friendly cards 2 points.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "add_points",
-                "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 },
-                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 5 }
+                "amount": 2,
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 10 },
+                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 3 }
             }
         ],
         "category": "land"
@@ -225,17 +225,17 @@ const LAND_CARDS = {
     "solar_farm": {
         "id": "solar_farm",
         "name": "Solar Farm",
-        "cost": 5,
+        "cost": 2,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. If you roll 15 or more, gain 1 energy for this turn.",
+        "description": "Start of turn: Roll a d20. If you roll 10 or more, gain 1 energy for this turn.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "modify_energy",
                 "amount": 1,
                 "duration": "this_turn",
-                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 }
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 10 }
             }
         ],
         "category": "land"
@@ -264,18 +264,34 @@ const LAND_CARDS = {
         "cost": 5,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Destroy a random friendly card in play, then give 1 point to a random friendly card.",
+        "description": "Start of turn: Destroy a friendly card in play, then give 5 points to a random friendly card.",
         "effects": [
             {
                 "trigger": "on_turn_start",
-                "type": "destroy_card",
-                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
-            },
-            {
-                "trigger": "on_turn_start",
-                "type": "add_points",
-                "amount": 1,
-                "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
+                "type": "multiple",
+                "effects": [
+                    {
+                        "type": "destroy_card",
+                        "excludeSelf": true,
+                        "target": {
+                            "owner": "self",
+                            "zones": [
+                                "active"
+                            ],
+                            "selection": "random",
+                            "count": 1
+                        }
+                    },
+                    {
+                        "type": "add_points",
+                        "amount": 5,
+                        "condition": {
+                            "type": "previous_effect_succeeded",
+                            "effectType": "destroy_card"
+                        },
+                        "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
+                    }
+                ]
             }
         ],
         "category": "land"
@@ -283,16 +299,16 @@ const LAND_CARDS = {
     "dig_site": {
         "id": "dig_site",
         "name": "Dig Site",
-        "cost": 3,
+        "cost": 1,
         "points": 0,
         "quote": "",
-        "description": "Start of turn: Roll a d20. On a 15 or higher, give 1 point to a random friendly card.",
+        "description": "Start of turn: Roll a d20. On a 10 or higher, give 1 point to a random friendly card.",
         "effects": [
             {
                 "trigger": "on_turn_start",
                 "type": "add_points",
                 "amount": 1,
-                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 15 },
+                "condition": { "type": "roll", "sides": 20, "operator": "gte", "value": 10 },
                 "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 }
             }
         ],
@@ -314,6 +330,65 @@ const LAND_CARDS = {
                     "target": { "owner": "self", "zones": ["active"], "selection": "random", "count": 1 } 
                 }))
         ],
+        "category": "land"
+    },
+    "jungle": {
+        "id": "jungle",
+        "name": "Jungle",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "Ongoing: Your cards have power boosted equal to the amount of cards you have in your hand that cost less than 3.",
+        "effects": [
+            {
+                "trigger": "ongoing",
+                "type": "boost_points",
+                "excludeSelf": true,
+                "amount": {
+                    type: "target_count",
+                    target: {
+                        "owner": "self",
+                        "zones": ["hand"],
+                        "filter": { "property": "cost", "operator": "lt", "value": 3 }
+                    }
+                },
+                "target": {
+                    "owner": "self",
+                    "zones": ["active"],
+                    "selection": "all"
+                }
+            }
+        ],
+        "category": "land"
+    },
+    "grasslands": {
+        "id": "grasslands",
+        "name": "Grasslands",
+        "cost": 2,
+        "points": 0,
+        "quote": "",
+        "description": "Nothing special, just a nice place to relax.",
+        "effects": [],
+        "category": "land"
+    },
+    "grainsilos": {
+        "id": "grainsilos",
+        "name": "Grain Silos",
+        "cost": 3,
+        "points": 0,
+        "quote": "",
+        "description": "Useless, for now.",
+        "effects": [],
+        "category": "land"
+    },
+    "cropcircles": {
+        "id": "cropcircles",
+        "name": "Crop Circles",
+        "cost": 5,
+        "points": 0,
+        "quote": "",
+        "description": "Mysterious and intriguing, but no real effect for now.",
+        "effects": [],
         "category": "land"
     }
 };

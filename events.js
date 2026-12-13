@@ -21,11 +21,21 @@ const EVENTS = {
         id: "alien_terraforming",
         name: "Alien Terraforming",
         quote: "placeholder",
-        description: "When this event begins, each player draws 1 card and summons a random card from their hand.",
+        description: "When this event begins, each player draws 1 land card and summons a random card from their hand.",
         effects: [
             {
-                type: "draw_cards",
-                amount: 1
+                type: "draw_filtered_cards",
+                amount: 1,
+                filter: {
+                    operator: "and",
+                    conditions: [
+                        {
+                            property: "category",
+                            operator: "eq",
+                            value: "land"
+                        }
+                    ]
+                }
             },
             {
                 type: "summon_random_card",

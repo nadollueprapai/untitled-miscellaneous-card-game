@@ -67,7 +67,8 @@ function getBaseCalculatedPoints(card) {
     return Math.max(0, points);
 }
 
-function getPoints(card, owner) {
+
+function getPoints(card, owner = card.owner) {
     if (pointsCalculationStack.has(card.instanceId)) {
         return Math.max(
             0,
@@ -80,25 +81,78 @@ function getPoints(card, owner) {
     try {
         let points = getBaseCalculatedPoints(card);
 
+        // Calculate effects belonging to this card.
         for (const effect of card.effects) {
-            if (
-                effect.trigger === "ongoing" &&
-                effect.type === "scale_points"
-            ) {
+            if (effect.trigger !== "ongoing") continue;
+
+            if (effect.type === "scale_points") {
                 const count = getScaleCount(effect, card, owner);
                 const scaledPoints = effect.amount * count;
+
                 points += Number.isFinite(effect.maxPoints)
                     ? Math.min(scaledPoints, effect.maxPoints)
                     : scaledPoints;
             }
         }
 
-        return points;
+        // Check ongoing boost effects from every active card.
+        for (const sourceOwner of [state.player, state.enemy]) {
+            for (const sourceCard of sourceOwner.activeCards) {
+                for (const effect of sourceCard.effects) {
+                    if (
+                        effect.trigger !== "ongoing" ||
+                        effect.type !== "boost_points"
+                    ) {
+                        continue;
+                    }
+
+                    const context = {
+                        owner: sourceOwner,
+                        opponent: getOpponent(sourceOwner),
+                        sourceCard
+                    };
+
+                    const targets = selectTargets(
+                        effect.target,
+                        context
+                    );
+
+                    const isTargeted = targets.some(target =>
+                        target.instanceId === card.instanceId
+                    );
+
+                    if (!isTargeted) continue;
+
+                    // Prevent the source from boosting itself when requested.
+                    if (
+                        effect.excludeSelf &&
+                        sourceCard.instanceId === card.instanceId
+                    ) {
+                        continue;
+                    }
+
+                    const amount = resolveEffectAmount(
+                        effect,
+                        context
+                    );
+
+                    if (amount === null) continue;
+
+                    points += amount;
+
+                    if (amount !== 0) {
+                        markCardPointsChange(card, amount);
+                    }
+                }
+            }
+        }
+
+        return Math.max(0, points);
+
     } finally {
         pointsCalculationStack.delete(card.instanceId);
     }
 }
-
 function getTotalPoints(owner) {
 
     return owner.activeCards.reduce(
@@ -610,35 +664,6 @@ function effectAddPoints(effect, sourceCard, context) {
 
 }
 
-function effectBoostPoints(effect, sourceCard, context) {
-    const amount = resolveEffectAmount(effect, context);
-    if (amount === null) return;
-
-    const targets = selectTargets(
-        effect.target,
-        context
-    );
-
-    for (const target of targets) {
-
-        if (
-            effect.excludeSelf &&
-            target.instanceId === sourceCard.instanceId
-        ) {
-            continue;
-        }
-
-        target.pointsBoost += amount;
-        if (amount !== 0) {
-            markCardPointsChange(target, amount);
-        }
-
-        log(`${target.name} gained ${amount} temporary points.`);
-
-    }
-
-}
-
 function effectMultiple(effect, sourceCard, context) {
     if (!Array.isArray(effect.effects)) {
         console.warn("Multiple effect requires an effects array.");
@@ -691,7 +716,6 @@ const EFFECT_HANDLERS = {
     add_cards: effectAddCards,
     summon_cards: effectSummonCards,
     add_points: effectAddPoints,
-    boost_points: effectBoostPoints,
     multiple: effectMultiple
 };
 

@@ -100,7 +100,7 @@ const MISC_CARDS = {
         "name": "ThickHide",
         "cost": 2,
         "points": 3,
-        "quote": "This might make those claws hurt less.",
+        "quote": "A thick hide stops scratches, however is still vulnerable to piercing attacks.",
         "description": "Your cards in play have a 10% chance to resist points reduction.",
         "effects": [
             {
@@ -141,12 +141,12 @@ const MISC_CARDS = {
         ],
         "category": "misc"
     },
-    "osteoderms": {
-        "id": "osteoderms",
-        "name": "Osteoderms",
+    "dermalplates": {
+        "id": "dermalplates",
+        "name": "Dermal Plates",
         "cost": 2,
         "points": 3,
-        "quote": "",
+        "quote": "Also known as osteoderms.",
         "description": "Your other cards in play have a 10% chance to resist destruction.",
         "effects": [
             {
@@ -170,7 +170,7 @@ const MISC_CARDS = {
         "name": "Carapace",
         "cost": 4,
         "points": 4,
-        "quote": "",
+        "quote": "Refers to the top shell of a turtle or crustacean.",
         "description": "Your other cards in play have a 30% chance to resist destruction.",
         "effects": [
             {
@@ -288,7 +288,7 @@ const MISC_CARDS = {
         "name": "Theropod",
         "cost": 4,
         "points": 3,
-        "quote": "A bundle deal including bipedalism, carnivory, and claws.",
+        "quote": "A bundle deal including bipedalism, and carnivory.",
         "description": "On play: Summon Bipedalism and Carnivory.",
         "effects": [
             {
@@ -305,7 +305,7 @@ const MISC_CARDS = {
         "name": "Thagomizer",
         "cost": 3,
         "points": 4,
-        "quote": "These osteoderms are found on some stegosuarians.",
+        "quote": "These dermal plates are found on some stegosuarians.",
         "description": "On play: Steal 2 points from the highest enemy card.",
         "effects": [
             {
@@ -1011,7 +1011,7 @@ const MISC_CARDS = {
     },
     "energy_reserves": {
         "id": "energy_reserves",
-        "name": "EnergyReserves",
+        "name": "Energy Reserves",
         "cost": 3,
         "points": 3,
         "quote": "",
